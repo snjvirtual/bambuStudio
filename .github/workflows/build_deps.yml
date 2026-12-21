@@ -126,7 +126,6 @@ jobs:
             brew uninstall --ignore-dependencies zstd
             brew unlink cmake || true
             brew install cmake
-            brew pin cmake@3.31.0
             ./BuildMac.sh -d -x -a x86_64 -t 10.15 -1
             for arch in x86_64; do
                 (cd "${{ github.workspace }}/deps/build/${arch}" && \
@@ -142,7 +141,6 @@ jobs:
             brew uninstall --ignore-dependencies zstd
             brew unlink cmake || true
             brew install cmake
-            brew pin cmake@3.31.0
             ./BuildMac.sh -d -x -a universal -t 10.15 -1
             for arch in arm64 x86_64; do
                 (cd "${{ github.workspace }}/deps/build/${arch}" && \

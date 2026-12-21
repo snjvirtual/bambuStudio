@@ -81,7 +81,6 @@ jobs:
           brew install automake texinfo
           brew unlink cmake || true
           brew install cmake
-          brew pin cmake@3.31.0
           ./BuildMac.sh -s -x -a x86_64 -t 10.15 -1
 
       - name: Build slicer mac
@@ -91,7 +90,6 @@ jobs:
           brew install automake texinfo
           brew unlink cmake || true
           brew install cmake
-          brew pin cmake@3.31.0
           ./BuildMac.sh -s -x -a universal -t 10.15 -1
 
       - name: pack mac app
