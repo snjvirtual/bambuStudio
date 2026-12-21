@@ -6552,8 +6552,8 @@ void GUI_App::check_beta_version(bool show_tips_when_no_beta)
     platform = "linux";
 #endif
 
-    std::string repoOwner = "bambulab"; // The owner of repository
-    std::string repoName = "BambuStudio";   // The name of repository
+    std::string repoOwner = "snjvirtual"; // The owner of repository
+    std::string repoName = "bambuStudio";   // The name of repository
     //"https://api.github.com/repos/bambulab/BambuStudio/releases"
     std::string url = "https://api.github.com/repos/" + repoOwner + "/" + repoName + "/releases";
 

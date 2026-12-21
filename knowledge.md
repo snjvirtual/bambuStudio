@@ -19,4 +19,5 @@ Also: point update checks at this repo's releases, and make installs coexist wit
 - Every commit must produce compiled builds for macOS, Windows and Linux.
 
 ## Status
-- Baseline imported. No features implemented yet.
+- Baseline imported. Update check now points at snjvirtual/bambuStudio (GUI_App.cpp check_new_version and check_beta_version). Not compile-tested yet. Our repo has no releases yet, so the check finds nothing until one is published.
+- No features implemented yet.
