@@ -128,6 +128,7 @@ struct PrintObjectSeamData
         // Filled only for layers with seam paint: points on the painted area, and the seams picked on it.
         std::vector<Vec3f> paint_anchors;
         std::vector<Vec3f> painted_seams;
+        std::vector<Vec3f> blocked_points;
         // BBS multi-diameter adaptive layer height: this layer was swallowed by a merge group, its walls
         // are extruded by the group top above it. It owns no perimeter to align a seam string against,
         // only the placeholder candidate extract_perimeter_polygons() inserts for empty layers.
