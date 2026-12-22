@@ -763,6 +763,16 @@ enum class EnforcerBlockerType : int8_t {
     // Mixed filament ids extend past Extruder32 without dedicated enumerators.
     ExtruderMax = int8_t(MAX_FILAMENT_COUNT)
 };
+
+// Fuzzy skin paint states 1..FUZZY_SKIN_AREA_COUNT are areas with their own fuzzy skin settings.
+constexpr int FUZZY_SKIN_AREA_COUNT = 4;
+// Seam paint states above ENFORCER and BLOCKER: the seam goes on the painted surface, placed with this method.
+constexpr int SEAM_PAINT_ALIGNED    = 3;
+constexpr int SEAM_PAINT_BACK       = 4;
+constexpr int SEAM_PAINT_RANDOM     = 5;
+constexpr int SEAM_PAINT_NEAREST    = 6;
+constexpr int SEAM_PAINT_TYPE_COUNT = 4;
+
 static_assert(size_t(EnforcerBlockerType::ExtruderMax) == MAX_FILAMENT_COUNT, "ExtruderMax must cover every filament id");
 static_assert(MAX_FILAMENT_COUNT <= 127, "Filament ids are stored in the int8_t EnforcerBlockerType");
 

@@ -43,10 +43,12 @@ protected:
     std::string get_gizmo_entering_text() const override { return "Entering Paint-on supports"; }
     std::string get_gizmo_leaving_text() const override { return "Leaving Paint-on supports"; }
     std::string get_action_snapshot_name() override { return "Paint-on supports editing"; }
-    EnforcerBlockerType get_left_button_state_type() const override { return EnforcerBlockerType::FUZZY_SKIN; }
+    EnforcerBlockerType get_left_button_state_type() const override { return EnforcerBlockerType(m_area); }
     EnforcerBlockerType get_right_button_state_type() const override;
     // BBS
     wchar_t                           m_current_tool = 0;
+    // Paint state applied by the left mouse button.
+    int m_area = 1;
 
 private:
     bool on_init() override;

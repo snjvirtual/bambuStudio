@@ -2632,7 +2632,7 @@ std::vector<std::vector<ExPolygons>> multi_material_segmentation_by_painting(con
 
 std::vector<std::vector<ExPolygons>> fuzzy_skin_segmentation_by_painting(const PrintObject &print_object, const std::function<void()> &throw_on_cancel_callback)
 {
-    const size_t                         num_extruders = 1;
+    const size_t                         num_extruders = FUZZY_SKIN_AREA_COUNT; // Painted fuzzy skin areas.
     const size_t                         num_layers    = print_object.layers().size();
     std::vector<std::vector<ExPolygons>> segmented_regions(num_layers);
     segmented_regions.assign(num_layers, std::vector<ExPolygons>(num_extruders + 1));
