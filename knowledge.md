@@ -21,3 +21,9 @@ Also: point update checks at this repo's releases, and make installs coexist wit
 ## Status
 - Baseline imported. Update check now points at snjvirtual/bambuStudio (GUI_App.cpp check_new_version and check_beta_version). Not compile-tested yet. Our repo has no releases yet, so the check finds nothing until one is published.
 - No features implemented yet.
+
+## Seam painting design (feature 1)
+- Existing: GLGizmoSeam.cpp paints enforcer and blocker triangles with brush, smart fill and bucket fill (GLGizmoPainterBase.hpp). SeamPlacer.cpp already supports a global seam mode "random" (spRandom).
+- Gap: no per-region "random" seam. A painted region always uses the aligned/nearest rule.
+- Plan: add a third paint state (random-seam region) stored alongside enforcers and blockers. Serialize it in the 3MF (bbs_3mf.cpp). In SeamPlacer.cpp, for candidate points on those triangles, pick a random position per layer, seeded by layer index so slicing is repeatable.
+- Risks: 3MF format change needs backward-compatible reading. Undo and rendering need the same state.
