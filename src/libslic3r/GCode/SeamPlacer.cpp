@@ -1714,10 +1714,13 @@ void SeamPlacer::init(const Print &print, std::function<void(void)> throw_if_can
         throw_if_canceled_func();
         SeamPosition   configured_seam_preference = po->config().seam_position.value;
         SeamComparator comparator{configured_seam_preference};
+        // Painted seam enforcers in Aligned or Rear mode pick a random point on the painted surface.
+        bool painted_random = false;
 
         {
             GlobalModelInfo global_model_info{};
             gather_enforcers_blockers(global_model_info, po);
+            painted_random = (configured_seam_preference == spAligned || configured_seam_preference == spRear) && !global_model_info.enforcers.empty();
             throw_if_canceled_func();
             if (configured_seam_preference == spAligned || configured_seam_preference == spNearest) { compute_global_occlusion(global_model_info, po, throw_if_canceled_func); }
             throw_if_canceled_func();
@@ -1740,11 +1743,11 @@ void SeamPlacer::init(const Print &print, std::function<void(void)> throw_if_can
             BOOST_LOG_TRIVIAL(debug) << "SeamPlacer: pick_seam_point : start";
             // pick seam point
             std::vector<PrintObjectSeamData::LayerSeams> &layers = m_seam_per_object[po].layers;
-            tbb::parallel_for(tbb::blocked_range<size_t>(0, layers.size()), [&layers, configured_seam_preference, comparator](tbb::blocked_range<size_t> r) {
+            tbb::parallel_for(tbb::blocked_range<size_t>(0, layers.size()), [&layers, configured_seam_preference, comparator, painted_random](tbb::blocked_range<size_t> r) {
                 for (size_t layer_idx = r.begin(); layer_idx < r.end(); ++layer_idx) {
                     std::vector<SeamCandidate> &layer_perimeter_points = layers[layer_idx].points;
                     for (size_t current = 0; current < layer_perimeter_points.size(); current = layer_perimeter_points[current].perimeter.end_index)
-                        if (configured_seam_preference == spRandom)
+                        if (configured_seam_preference == spRandom || painted_random)
                             pick_random_seam_point(layer_perimeter_points, current);
                         else
                             pick_seam_point(layer_perimeter_points, current, comparator);
@@ -1753,7 +1756,7 @@ void SeamPlacer::init(const Print &print, std::function<void(void)> throw_if_can
             BOOST_LOG_TRIVIAL(debug) << "SeamPlacer: pick_seam_point : end";
         }
         throw_if_canceled_func();
-        if (configured_seam_preference == spAligned || configured_seam_preference == spRear) {
+        if ((configured_seam_preference == spAligned || configured_seam_preference == spRear) && !painted_random) {
             BOOST_LOG_TRIVIAL(debug) << "SeamPlacer: align_seam_points : start";
             align_seam_points(po, comparator);
             BOOST_LOG_TRIVIAL(debug) << "SeamPlacer: align_seam_points : end";
