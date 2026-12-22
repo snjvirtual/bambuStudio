@@ -3469,6 +3469,7 @@ void TabPrint::build()
         optgroup->append_single_option_line("fuzzy_skin_mode");
         optgroup->append_single_option_line("fuzzy_skin_noise_type");
         optgroup->append_single_option_line("fuzzy_skin_point_distance");
+        optgroup->append_single_option_line("fuzzy_skin_speed");
         optgroup->append_single_option_line("fuzzy_skin_thickness");
         optgroup->append_single_option_line("fuzzy_skin_scale");
         optgroup->append_single_option_line("fuzzy_skin_octaves");

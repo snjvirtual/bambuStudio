@@ -7706,6 +7706,13 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
         speed = std::min(previous_speed, speed);
     } //otherwise, keep previous speed in other conditions
 
+    // Fuzzy skin walls use their own speed, even when a small perimeter speed was passed in.
+    if (path.is_fuzzy_skin && (path.role() == erPerimeter || path.role() == erExternalPerimeter) && m_config.fuzzy_skin_speed.value > 0) {
+        const double fuzzy_speed = m_config.fuzzy_skin_speed.value;
+        // Overhanging segments keep their slowdown if it is slower still.
+        speed = path.overhang_degree > 0 ? std::min(speed, fuzzy_speed) : fuzzy_speed;
+    }
+
     //BBS: if not set the speed, then use the filament_max_volumetric_speed directly
     double filament_max_volumetric_speed = FILAMENT_CONFIG(filament_max_volumetric_speed);
     if (FILAMENT_CONFIG(filament_adaptive_volumetric_speed)){

@@ -1845,6 +1845,7 @@ bool PrintObject::invalidate_state_by_config_options(
             || opt_key == "overhang_totally_speed"
             || opt_key == "bridge_speed"
             || opt_key == "outer_wall_speed"
+            || opt_key == "fuzzy_skin_speed"
             || opt_key == "small_perimeter_speed"
             || opt_key == "small_perimeter_threshold"
             || opt_key == "sparse_infill_speed"

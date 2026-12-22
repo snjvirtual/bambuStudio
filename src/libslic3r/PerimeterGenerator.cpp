@@ -347,6 +347,7 @@ static ExtrusionEntityCollection traverse_loops(const PerimeterGenerator &perime
         // Apply fuzzy skin if it is enabled for at least some part of the polygon.
         const Polygon polygon = apply_fuzzy_skin(loop.polygon, *(perimeter_generator.config), *(perimeter_generator.perimeter_regions),
                                 perimeter_generator.layer_id, loop.depth, loop.is_contour, perimeter_generator.slice_z);
+        const bool fuzzified = polygon.points != loop.polygon.points;
 
         if (perimeter_generator.config->detect_overhang_wall && perimeter_generator.layer_id > perimeter_generator.object_config->raft_layers &&
             ! perimeter_generator.starts_at_object_base) {
@@ -444,6 +445,7 @@ static ExtrusionEntityCollection traverse_loops(const PerimeterGenerator &perime
 
         for (ExtrusionPath& path : paths) {
             path.set_customize_flag(flag);
+            path.is_fuzzy_skin = fuzzified;
         }
 
         coll.append(ExtrusionLoop(std::move(paths), loop_role, flag));
@@ -658,8 +660,16 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
         }
 
         // Apply fuzzy skin if it is enabled for at least some part of the ExtrusionLine.
+        // Remember the wall as generated, to tell whether fuzzy skin changed it.
+        std::vector<std::pair<Point, coord_t>> original_junctions;
+        original_junctions.reserve(extrusion->junctions.size());
+        for (const Arachne::ExtrusionJunction &ej : extrusion->junctions)
+            original_junctions.emplace_back(ej.p, ej.w);
         *extrusion = apply_fuzzy_skin(*extrusion, *(perimeter_generator.config), *(perimeter_generator.perimeter_regions), perimeter_generator.layer_id,
                                      pg_extrusion.extrusion->inset_idx, !pg_extrusion.extrusion->is_closed || pg_extrusion.is_contour, perimeter_generator.slice_z);
+        const bool fuzzified = original_junctions.size() != extrusion->junctions.size() ||
+            !std::equal(original_junctions.begin(), original_junctions.end(), extrusion->junctions.begin(),
+                        [](const std::pair<Point, coord_t> &a, const Arachne::ExtrusionJunction &b) { return a.first == b.p && a.second == b.w; });
 
         ExtrusionPaths paths;
         // detect overhanging/bridging perimeters
@@ -771,6 +781,9 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
         }
 
         bool apply_hole_compensation = extrusion->shouldApplyHoleCompensation();
+
+        for (ExtrusionPath &path : paths)
+            path.is_fuzzy_skin = fuzzified;
 
         // Append paths to collection.
         if (!paths.empty()) {

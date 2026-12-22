@@ -222,6 +222,8 @@ public:
     // Height of the extrusion, used for visualization purposes.
     float height;
     double smooth_speed = 0;
+    // Set on wall paths that had fuzzy skin applied. Selects fuzzy_skin_speed in the G-code generator.
+    bool is_fuzzy_skin = false;
 
     ExtrusionPath() : mm3_per_mm(-1), width(-1), height(-1), m_role(erNone), m_no_extrusion(false) {}
     ExtrusionPath(ExtrusionRole role) : mm3_per_mm(-1), width(-1), height(-1), m_role(role), m_no_extrusion(false) {}
@@ -240,7 +242,7 @@ public:
         , m_can_reverse(rhs.m_can_reverse)
         , m_role(rhs.m_role)
         , m_no_extrusion(rhs.m_no_extrusion)
-    {}
+    { is_fuzzy_skin = rhs.is_fuzzy_skin; }
     ExtrusionPath(ExtrusionPath &&rhs)
         : ExtrusionEntity(rhs)
         , polyline(std::move(rhs.polyline))
@@ -253,7 +255,7 @@ public:
         , m_can_reverse(rhs.m_can_reverse)
         , m_role(rhs.m_role)
         , m_no_extrusion(rhs.m_no_extrusion)
-    {}
+    { is_fuzzy_skin = rhs.is_fuzzy_skin; }
     ExtrusionPath(const Polyline &polyline, const ExtrusionPath &rhs)
         : ExtrusionEntity(rhs)
         , polyline(polyline)
@@ -266,7 +268,7 @@ public:
         , m_can_reverse(rhs.m_can_reverse)
         , m_role(rhs.m_role)
         , m_no_extrusion(rhs.m_no_extrusion)
-    {}
+    { is_fuzzy_skin = rhs.is_fuzzy_skin; }
     ExtrusionPath(Polyline &&polyline, const ExtrusionPath &rhs)
         : ExtrusionEntity(rhs)
         , polyline(std::move(polyline))
@@ -279,7 +281,7 @@ public:
         , m_can_reverse(rhs.m_can_reverse)
         , m_role(rhs.m_role)
         , m_no_extrusion(rhs.m_no_extrusion)
-    {}
+    { is_fuzzy_skin = rhs.is_fuzzy_skin; }
 
     ExtrusionPath& operator=(const ExtrusionPath& rhs) {
         ExtrusionEntity::operator=(rhs);
@@ -292,6 +294,7 @@ public:
         this->smooth_speed = rhs.smooth_speed;
         this->overhang_degree = rhs.overhang_degree;
         this->curve_degree = rhs.curve_degree;
+        this->is_fuzzy_skin = rhs.is_fuzzy_skin;
         this->polyline = rhs.polyline;
         return *this;
     }
@@ -306,6 +309,7 @@ public:
         this->smooth_speed    = rhs.smooth_speed;
         this->overhang_degree = rhs.overhang_degree;
         this->curve_degree = rhs.curve_degree;
+        this->is_fuzzy_skin = rhs.is_fuzzy_skin;
         this->polyline = std::move(rhs.polyline);
         return *this;
     }
