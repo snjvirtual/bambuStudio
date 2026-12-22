@@ -155,12 +155,20 @@ void LayerRegion::make_perimeters(const SurfaceCollection &slices, const Perimet
         (this->layer()->id() >= size_t(region_config.bottom_shell_layers.value) &&
          this->layer()->print_z >= region_config.bottom_shell_thickness - EPSILON);
 
+    // Continuous outer wall: odd layers print walls inside out, even layers outside in. Precise outer wall
+    // is off, it would space the outer wall differently on every other layer.
+    PrintRegionConfig ordered_config = region_config;
+    if (object_config.continuous_outer_wall && !print_config.spiral_mode && this->layer()->id() > 0) {
+        ordered_config.wall_sequence.value      = this->layer()->id() % 2 == 1 ? WallSequence::InnerOuter : WallSequence::OuterInner;
+        ordered_config.precise_outer_wall.value = false;
+    }
+
     PerimeterGenerator g(
         // input:
         &slices,
         wall_layer_height,
         wall_flow(frPerimeter),
-        &region_config,
+        &ordered_config,
         &this->layer()->object()->config(),
         &print_config,
         float(primary_nozzle_diameter(this->layer()->object()->print()->full_print_config())),

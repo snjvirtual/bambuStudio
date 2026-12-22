@@ -18,6 +18,7 @@
 #include "GCodeReader.hpp"
 #include "FilamentMixer.hpp"
 
+#include <sstream>
 #include <algorithm>
 #include <cstdlib>
 #include <cerrno>
@@ -4136,10 +4137,39 @@ void GCode::process_layers(
     }
 }
 
+// Whether custom G-code moves the head in XY, which rules out carrying a wall on into the next layer.
+static bool gcode_moves_head(const std::string &gcode)
+{
+    std::istringstream stream(gcode);
+    std::string        line;
+    while (std::getline(stream, line)) {
+        const size_t begin = line.find_first_not_of(" \t");
+        if (begin == std::string::npos)
+            continue;
+        const std::string code = line.substr(begin, line.find(';', begin) - begin);
+        // M9711 moves the head for Bambu timelapse, G28 homes.
+        if (code.rfind("M9711", 0) == 0 || code.rfind("G28", 0) == 0)
+            return true;
+        if ((code.rfind("G0 ", 0) == 0 || code.rfind("G1 ", 0) == 0 || code.rfind("G2 ", 0) == 0 || code.rfind("G3 ", 0) == 0) &&
+            code.find_first_of("XY") != std::string::npos)
+            return true;
+    }
+    return false;
+}
+
+bool GCode::continuous_outer_wall() const
+{
+    return m_layer != nullptr && m_layer->object()->config().continuous_outer_wall.value && !m_config.spiral_mode.value && !m_wipe_tower &&
+           m_layer->object()->print()->extruders().size() == 1;
+}
+
 std::string GCode::placeholder_parser_process(const std::string &name, const std::string &templ, unsigned int current_filament_id, const DynamicConfig *config_override)
 {
     try {
-        return m_placeholder_parser.process(templ, current_filament_id, config_override, &m_placeholder_parser_context);
+        std::string output = m_placeholder_parser.process(templ, current_filament_id, config_override, &m_placeholder_parser_context);
+        if (name == "before_layer_change_gcode" || name == "layer_change_gcode" || name == "timelapse_gcode")
+            m_custom_gcode_moved |= gcode_moves_head(output);
+        return output;
     } catch (std::runtime_error &err) {
         // Collect the names of failed template substitutions for error reporting.
         auto it = m_placeholder_parser_failed_templates.find(name);
@@ -5844,7 +5874,7 @@ GCode::LayerResult GCode::process_layer(
                     m_last_obj_copy = this_object_copy;
                     this->set_origin(unscale(offset));
                     //FIXME the following code prints regions in the order they are defined, the path is not optimized in any way.
-                    bool is_infill_first =print.config().is_infill_first;
+                    bool is_infill_first =this->continuous_outer_wall() ? m_layer->id() % 2 == 1 : bool(print.config().is_infill_first);
 
                     auto has_infill = [](const std::vector<ObjectByExtruder::Island::Region> &by_region) {
                         for (auto region : by_region) {
@@ -6121,7 +6151,7 @@ GCode::LayerResult GCode::process_layer(
                 }
 
                 // --- Unified emission loop ---
-                const bool is_infill_first = print.config().is_infill_first;
+                const bool is_infill_first = this->continuous_outer_wall() ? m_layer->id() % 2 == 1 : bool(print.config().is_infill_first);
                 auto has_infill = [](const std::vector<ObjectByExtruder::Island::Region> &by_region) {
                     for (const auto &r : by_region)
                         if (!r.infills.empty())
@@ -6380,7 +6410,12 @@ std::string GCode::change_layer(coordf_t print_z)
     //BBS
     //coordf_t z = print_z + m_config.z_offset.value;  // in unscaled coordinates
     coordf_t z = print_z;  // in unscaled coordinates
-    if (FILAMENT_CONFIG(retract_when_changing_layer) && m_writer.will_move_z(z)) {
+    // Keep the filament unretracted if this layer (the one below the new one) ended with an outer wall
+    // which the new, even layer can carry on. _extrude() retracts after all if it cannot.
+    m_outer_join_pending = m_last_loop_kind == 2 && this->continuous_outer_wall() && m_layer->id() % 2 == 1 &&
+                           z > m_nominal_z && z - m_nominal_z < 1.;
+    m_join_from_z = m_nominal_z;
+    if (!m_outer_join_pending && FILAMENT_CONFIG(retract_when_changing_layer) && m_writer.will_move_z(z)) {
         LiftType lift_type = this->to_lift_type(ZHopType(FILAMENT_CONFIG(z_hop_types)));
         //BBS: force to use SpiralLift when change layer if lift type is auto
         gcode += this->retract(false, false, ZHopType(FILAMENT_CONFIG(z_hop_types)) == ZHopType::zhtAuto ? LiftType::SpiralLift : lift_type);
@@ -6577,7 +6612,22 @@ std::string GCode::extrude_loop(ExtrusionLoop loop, std::string description, dou
     // or randomize if requested
     Point last_pos = this->last_pos();
     bool  satisfy_scarf_seam_angle_threshold = false;
-    if (!m_config.spiral_mode && description == "perimeter") {
+    // Continuous outer wall: does this loop carry on the outer wall which ended the layer below?
+    const bool continuous = description == "perimeter" && this->continuous_outer_wall();
+    const bool outer_wall = std::any_of(loop.paths.begin(), loop.paths.end(), [](const ExtrusionPath &path) { return path.role() == erExternalPerimeter; });
+    bool       join       = false;
+    if (continuous && outer_wall && m_outer_join_pending && !m_custom_gcode_moved && m_last_pos_defined && !loop.paths.empty()) {
+        const double height = loop.paths.front().height;
+        const Point  foot   = loop.get_closest_path_and_point(this->last_pos(), false).foot_pt;
+        join = std::abs(m_nominal_z - height - m_join_from_z) < 0.01 &&
+               (foot - this->last_pos()).cast<double>().norm() <= scaled<double>(1.5 * loop.paths.front().width);
+        if (join)
+            m_outer_join_pending = false;
+    }
+
+    if (join)
+        loop.split_at(this->last_pos(), false);
+    else if (!m_config.spiral_mode && description == "perimeter") {
         assert(m_layer != nullptr);
         bool is_outer_wall_first = m_config.wall_sequence == WallSequence::OuterInner;
         m_seam_placer.place_seam(m_layer, loop, is_outer_wall_first, this->last_pos(), satisfy_scarf_seam_angle_threshold);
@@ -6600,6 +6650,10 @@ std::string GCode::extrude_loop(ExtrusionLoop loop, std::string description, dou
         enable_seam_slope = satisfy_scarf_seam_angle_threshold;
     }
 
+    // The join ramps up from the layer below like a scarf seam.
+    if (join)
+        enable_seam_slope = true;
+
     // clip the path to avoid the extruder to get exactly on the first point of the loop;
     // if polyline was shorter than the clipping distance we'd get a null polyline, so
     // we discard it in that case
@@ -6621,6 +6675,26 @@ std::string GCode::extrude_loop(ExtrusionLoop loop, std::string description, dou
 
     // extrude along the path
     std::string gcode;
+
+    if (join) {
+        // The ramp starts at the height of the layer below, where the nozzle still is. No travel, lift or retraction.
+        const Point start = paths.front().first_point();
+        if (start != this->last_pos()) {
+            gcode += m_writer.travel_to_xy(this->point_to_gcode(start), "carry the outer wall on");
+            this->set_last_pos(start);
+        }
+        m_need_change_layer_lift_z = false;
+    } else if (continuous && m_last_loop_kind != 0 && m_last_loop_kind != (outer_wall ? 2 : 1) && m_last_pos_defined && !m_need_change_layer_lift_z) {
+        // Extrude the short step between an inner and the outer wall, so the flow does not stop on the outer wall.
+        const Point  start    = paths.front().first_point();
+        const double distance = unscale_((start - this->last_pos()).cast<double>().norm());
+        if (distance > 0.001 && distance <= 2.5 * paths.front().width) {
+            const double e_per_mm = m_writer.filament()->e_per_mm3() * paths.front().mm3_per_mm;
+            gcode += m_writer.extrude_to_xy(this->point_to_gcode(start), distance * e_per_mm, "join walls");
+            this->set_last_pos(start);
+        }
+    }
+
 
     const auto  speed_for_path = [&speed, &small_peri_speed](const ExtrusionPath &path) {
         // don't apply small perimeter setting for bridge/non-perimeters
@@ -6658,11 +6732,13 @@ std::string GCode::extrude_loop(ExtrusionLoop loop, std::string description, dou
             loop_length += unscale_(path.length());
         }
         const bool   slope_entire_loop        = m_config.seam_slope_entire_loop;
-        const double slope_min_length         = slope_entire_loop ? loop_length : std::min(scarf_seam_length, loop_length);
+        if (join)
+            start_slope_ratio = 0.;
+        const double slope_min_length         = join ? std::min(10., loop_length) : slope_entire_loop ? loop_length : std::min(scarf_seam_length, loop_length);
         const int    slope_steps              = m_config.seam_slope_steps;
         const double slope_max_segment_length = scale_(slope_min_length / slope_steps);
         // BBS: check if has overhang on slope path
-        if (m_config.seam_slope_conditional.value)
+        if (m_config.seam_slope_conditional.value && !join)
             slope_has_overhang = has_overhang_path_on_slope(loop.paths, slope_min_length);
         if (!slope_has_overhang) {
             // Calculate the sloped loop
@@ -6725,6 +6801,9 @@ std::string GCode::extrude_loop(ExtrusionLoop loop, std::string description, dou
             gcode += m_writer.set_jerk_xy(m_config.default_jerk.value);
     }
 
+
+    if (is_perimeter(loop.role()) || outer_wall)
+        m_last_loop_kind = outer_wall ? 2 : 1;
 
     // BBS
     if (m_wipe.enable && FILAMENT_CONFIG(wipe)) {
@@ -7509,6 +7588,14 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
     // go to first point of extrusion path
     //BBS: path.first_point is 2D point. But in lazy raise case, lift z is done in travel_to function.
     //Add m_need_change_layer_lift_z when change_layer in case of no lift if m_last_pos is equal to path.first_point() by chance
+    // The outer wall was not carried on, retract before travelling as a layer change does.
+    if (m_outer_join_pending) {
+        m_outer_join_pending = false;
+        gcode += this->retract(false, false, LiftType::NormalLift);
+    }
+    m_last_loop_kind     = 0;
+    m_custom_gcode_moved = false;
+
     if (!m_last_pos_defined || m_last_pos != path.first_point() || m_need_change_layer_lift_z || (sloped != nullptr && !sloped->is_flat())) {
         gcode += this->travel_to(
             path.first_point(),
