@@ -1606,11 +1606,12 @@ bool reproject_paint(const ModelVolume &src_volume,
         const char             *name;    // internal log tag
         const char             *display; // user-facing progress label (English)
     };
-    const std::array<Layer, 4> layers {{
+    const std::array<Layer, 5> layers {{
         {src_volume.supported_facets,        dst_volume.supported_facets,        "support",    L("Restoring support painting")},
         {src_volume.seam_facets,             dst_volume.seam_facets,             "seam",       L("Restoring seam painting")},
         {src_volume.mmu_segmentation_facets, dst_volume.mmu_segmentation_facets, "mmu",        L("Restoring paint color")},
         {src_volume.fuzzy_skin_facets,       dst_volume.fuzzy_skin_facets,       "fuzzy skin", L("Restoring fuzzy skin")},
+        {src_volume.ironing_facets,          dst_volume.ironing_facets,          "ironing",    L("Restoring ironing painting")},
     }};
     int active_layers = 0;
     for (const Layer &layer : layers)

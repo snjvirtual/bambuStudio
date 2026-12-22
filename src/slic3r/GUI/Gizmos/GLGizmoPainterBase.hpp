@@ -23,6 +23,7 @@ struct Camera;
 enum class PainterGizmoType {
     FDM_SUPPORTS,
     FUZZY_SKIN,
+    IRONING,
     SEAM,
     MMU_SEGMENTATION
 };

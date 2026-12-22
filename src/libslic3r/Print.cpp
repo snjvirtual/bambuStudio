@@ -2249,6 +2249,8 @@ void Print::process(std::unordered_map<std::string, long long>* slice_time, bool
                 return false;
             if (!model_volume1.seam_facets.equals(model_volume2.seam_facets))
                 return false;
+            if (!model_volume1.ironing_facets.equals(model_volume2.ironing_facets))
+                return false;
             if (!model_volume1.mmu_segmentation_facets.equals(model_volume2.mmu_segmentation_facets))
                 return false;
             if (model_volume1.config.get() != model_volume2.config.get())

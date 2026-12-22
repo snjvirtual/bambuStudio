@@ -1007,7 +1007,8 @@ Polylines Layer::generate_sparse_infill_polylines_for_anchoring(FillAdaptive::Oc
 
 
 // Create ironing extrusions over top surfaces.
-void Layer::make_ironing()
+// painted: areas of this layer painted for ironing, or nullptr.
+void Layer::make_ironing(const Polygons *painted)
 {
 	// LayerRegion::slices contains surfaces marked with SurfaceType.
 	// Here we want to collect top surfaces extruded with the same extruder.
@@ -1015,6 +1016,7 @@ void Layer::make_ironing()
 
 	// First classify regions based on the extruder used.
 	struct IroningParams {
+		bool 		painted_only = false;
 		InfillPattern pattern;
 		int 		extruder 	= -1;
 		bool 		just_infill = false;
@@ -1027,6 +1029,8 @@ void Layer::make_ironing()
 		double 		inset;
 
 		bool operator<(const IroningParams &rhs) const {
+			if (this->painted_only != rhs.painted_only)
+				return rhs.painted_only;
 			if (this->extruder < rhs.extruder)
 				return true;
 			if (this->extruder > rhs.extruder)
@@ -1059,7 +1063,7 @@ void Layer::make_ironing()
 		}
 
 		bool operator==(const IroningParams &rhs) const {
-			return this->extruder == rhs.extruder && this->just_infill == rhs.just_infill &&
+			return this->painted_only == rhs.painted_only && this->extruder == rhs.extruder && this->just_infill == rhs.just_infill &&
 				   this->line_spacing == rhs.line_spacing && this->height == rhs.height && this->speed == rhs.speed && this->angle == rhs.angle && this->pattern == rhs.pattern && this->inset == rhs.inset;
 		}
 
@@ -1099,6 +1103,10 @@ void Layer::make_ironing()
 					// Iron just the infill.
 					ironing_params.extruder = config.solid_infill_filament;
 				}
+			}
+			if (ironing_params.extruder == -1 && painted != nullptr && ! painted->empty() && config.top_shell_layers > 0) {
+				ironing_params.extruder     = config.solid_infill_filament;
+				ironing_params.painted_only = true;
 			}
 			if (ironing_params.extruder != -1) {
 				//TODO just_infill is currently not used.
@@ -1179,7 +1187,11 @@ void Layer::make_ironing()
 							break;
 						}
 				}
-				if (iron_completely) {
+				if (ironing_params.painted_only) {
+					for (const Surface &surface : ironing_params.layerm->slices.surfaces)
+						if (surface.surface_type == stTop)
+							polygons_append(polys, intersection(to_polygons(surface.expolygon), *painted));
+				} else if (iron_completely) {
 					// Iron everything. This is likely only good for solid transparent objects.
 					for (const Surface &surface : ironing_params.layerm->slices.surfaces)
 						polygons_append(polys, surface.expolygon);
@@ -1189,7 +1201,7 @@ void Layer::make_ironing()
 							// stBottomBridge is not being ironed on purpose, as it would likely destroy the bridges.
 							polygons_append(polys, surface.expolygon);
 				}
-				if (iron_everything && ! iron_completely) {
+				if (! ironing_params.painted_only && iron_everything && ! iron_completely) {
 					// Add solid fill surfaces. This may not be ideal, as one will not iron perimeters touching these
 					// solid fill surfaces, but it is likely better than nothing.
 					for (const Surface &surface : ironing_params.layerm->fill_surfaces.surfaces)

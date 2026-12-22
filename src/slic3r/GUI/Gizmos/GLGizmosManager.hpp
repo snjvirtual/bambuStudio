@@ -83,6 +83,7 @@ public:
         Seam,
         BrimEars,
         FuzzySkin,
+        Ironing,
         Measure,
         Simplify,
         SlaSupports,

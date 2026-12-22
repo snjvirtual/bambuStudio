@@ -3792,6 +3792,7 @@ void ObjectList::merge(bool to_multipart_object)
                 // (each part keeps its own mesh, so the per-triangle data maps 1:1).
                 new_volume->supported_facets.assign(std::move(volume->supported_facets));
                 new_volume->seam_facets.assign(std::move(volume->seam_facets));
+                new_volume->ironing_facets.assign(std::move(volume->ironing_facets));
                 new_volume->fuzzy_skin_facets.assign(std::move(volume->fuzzy_skin_facets));
             }
             new_object->sort_volumes(true);

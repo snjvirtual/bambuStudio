@@ -65,7 +65,7 @@ static ModelVolume* get_model_volume(const Selection& selection, Model& model)
 
 static bool has_any_painting(const ModelVolume& mv)
 {
-    return mv.is_mm_painted() || mv.is_fdm_support_painted() || mv.is_seam_painted() || mv.is_fuzzy_skin_facets_painted();
+    return mv.is_mm_painted() || mv.is_fdm_support_painted() || mv.is_seam_painted() || mv.is_ironing_painted() || mv.is_fuzzy_skin_facets_painted();
 }
 
 GLGizmoSimplify::GLGizmoSimplify(GLCanvas3D & parent, unsigned int sprite_id)
@@ -593,6 +593,7 @@ void GLGizmoSimplify::apply_simplify() {
         plater->take_snapshot(GUI::format("Simplify %1%", m_volume->name));
         mv->supported_facets.reset();
         mv->seam_facets.reset();
+        mv->ironing_facets.reset();
         mv->mmu_segmentation_facets.reset();
         mv->fuzzy_skin_facets.reset();
         mv->set_mesh(std::move(*m_state.result));

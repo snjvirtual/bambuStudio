@@ -2035,6 +2035,7 @@ void ModelObject::convert_units(ModelObjectPtrs& new_objects, ConversionType con
             vol->supported_facets.assign(volume->supported_facets);
             vol->fuzzy_skin_facets.assign(volume->fuzzy_skin_facets);
             vol->seam_facets.assign(volume->seam_facets);
+            vol->ironing_facets.assign(volume->ironing_facets);
             vol->mmu_segmentation_facets.assign(volume->mmu_segmentation_facets);
 
             // Perform conversion only if the target "imperial" state is different from the current one.
@@ -2572,6 +2573,7 @@ ModelObjectPtrs ModelObject::cut(size_t instance, std::array<Vec3d, 4> plane_poi
         volume->supported_facets.reset();
         volume->fuzzy_skin_facets.reset();
         volume->seam_facets.reset();
+        volume->ironing_facets.reset();
         volume->mmu_segmentation_facets.reset();
 
         if (! volume->is_model_part()) {
@@ -2663,6 +2665,7 @@ ModelObjectPtrs ModelObject::segment(size_t instance, unsigned int max_extruders
         volume->supported_facets.reset();
         volume->fuzzy_skin_facets.reset();
         volume->seam_facets.reset();
+        volume->ironing_facets.reset();
 
         if (!volume->is_model_part()) {
             // Modifiers are not cut, but we still need to add the instance transformation
@@ -3278,6 +3281,7 @@ void ModelVolume::reset_extra_facets() {
     this->supported_facets.reset();
     this->fuzzy_skin_facets.reset();
     this->seam_facets.reset();
+    this->ironing_facets.reset();
     this->mmu_segmentation_facets.reset();
 }
 
@@ -3322,6 +3326,8 @@ void ModelVolume::commit_mesh_keep_paint(PaintKeepPrepared &&prepared)
     this->set_mesh(std::move(prepared.mesh));
     this->supported_facets.assign(std::move(prepared.supported));
     this->seam_facets.assign(std::move(prepared.seam));
+    // Ironing paint is not re-projected by a repair; drop it rather than keep stale triangle indices.
+    this->ironing_facets.reset();
     this->mmu_segmentation_facets.assign(std::move(prepared.mmu));
     this->fuzzy_skin_facets.assign(std::move(prepared.fuzzy));
 }
@@ -3740,16 +3746,18 @@ size_t ModelVolume::split(unsigned int max_extruders, float scale_det)
     std::vector<std::string> tris_split_strs;
     // BBS: also carry support/seam/fuzzy-skin painting across the split (the
     // ships[] relationship maps each split face back to its source face).
-    std::vector<std::string> tris_sup_strs, tris_seam_strs, tris_fuzzy_strs;
+    std::vector<std::string> tris_sup_strs, tris_seam_strs, tris_fuzzy_strs, tris_ironing_strs;
     auto face_count = m_mesh->its.indices.size();
     tris_split_strs.reserve(face_count);
     tris_sup_strs.reserve(face_count);
     tris_seam_strs.reserve(face_count);
+    tris_ironing_strs.reserve(face_count);
     tris_fuzzy_strs.reserve(face_count);
     for (size_t i = 0; i < face_count; i++) {
         tris_split_strs.emplace_back(mmu_segmentation_facets.get_triangle_as_string(i));
         tris_sup_strs.emplace_back(supported_facets.get_triangle_as_string(i));
         tris_seam_strs.emplace_back(seam_facets.get_triangle_as_string(i));
+        tris_ironing_strs.emplace_back(ironing_facets.get_triangle_as_string(i));
         tris_fuzzy_strs.emplace_back(fuzzy_skin_facets.get_triangle_as_string(i));
     }
     int last_all_mesh_face_count = 0;
@@ -3774,6 +3782,7 @@ size_t ModelVolume::split(unsigned int max_extruders, float scale_det)
             this->supported_facets.reset();
             this->fuzzy_skin_facets.reset();
             this->seam_facets.reset();
+            this->ironing_facets.reset();
             for (size_t i = 0; i < cur_face_count; i++) {
                 if (ships[idx].find(i) != ships[idx].end()) {
                     auto index = ships[idx][i];
@@ -3783,6 +3792,8 @@ size_t ModelVolume::split(unsigned int max_extruders, float scale_det)
                         supported_facets.set_triangle_from_string(i, tris_sup_strs[index]);
                     if (tris_seam_strs[index].size() > 0)
                         seam_facets.set_triangle_from_string(i, tris_seam_strs[index]);
+                    if (tris_ironing_strs[index].size() > 0)
+                        ironing_facets.set_triangle_from_string(i, tris_ironing_strs[index]);
                     if (tris_fuzzy_strs[index].size() > 0)
                         fuzzy_skin_facets.set_triangle_from_string(i, tris_fuzzy_strs[index]);
                 }
@@ -3799,6 +3810,8 @@ size_t ModelVolume::split(unsigned int max_extruders, float scale_det)
                         new_mv->supported_facets.set_triangle_from_string(i, tris_sup_strs[index]);
                     if (tris_seam_strs[index].size() > 0)
                         new_mv->seam_facets.set_triangle_from_string(i, tris_seam_strs[index]);
+                    if (tris_ironing_strs[index].size() > 0)
+                        new_mv->ironing_facets.set_triangle_from_string(i, tris_ironing_strs[index]);
                     if (tris_fuzzy_strs[index].size() > 0)
                         new_mv->fuzzy_skin_facets.set_triangle_from_string(i, tris_fuzzy_strs[index]);
                 }
@@ -3876,6 +3889,7 @@ void ModelVolume::assign_new_unique_ids_recursive()
     supported_facets.set_new_unique_id();
     fuzzy_skin_facets.set_new_unique_id();
     seam_facets.set_new_unique_id();
+    ironing_facets.set_new_unique_id();
     mmu_segmentation_facets.set_new_unique_id();
 }
 
@@ -4881,6 +4895,13 @@ bool model_custom_fuzzy_skin_data_changed(const ModelObject &mo, const ModelObje
     return model_property_changed(
         mo, mo_new, [](const ModelVolumeType t) { return t == ModelVolumeType::MODEL_PART; },
         [](const ModelVolume &mv_old, const ModelVolume &mv_new) { return mv_old.fuzzy_skin_facets.timestamp_matches(mv_new.fuzzy_skin_facets); });
+}
+
+bool model_custom_ironing_data_changed(const ModelObject &mo, const ModelObject &mo_new)
+{
+    return model_property_changed(
+        mo, mo_new, [](const ModelVolumeType t) { return t == ModelVolumeType::MODEL_PART; },
+        [](const ModelVolume &mv_old, const ModelVolume &mv_new) { return mv_old.ironing_facets.timestamp_matches(mv_new.ironing_facets); });
 }
 
 bool model_custom_seam_data_changed(const ModelObject& mo, const ModelObject& mo_new)

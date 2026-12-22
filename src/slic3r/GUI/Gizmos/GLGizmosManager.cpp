@@ -24,6 +24,7 @@
 #include "slic3r/GUI/Gizmos/GLGizmoSeam.hpp"
 #include "slic3r/GUI/Gizmos/GLGizmoMmuSegmentation.hpp"
 #include "slic3r/GUI/Gizmos/GLGizmoFuzzySkin.hpp"
+#include "slic3r/GUI/Gizmos/GLGizmoIroning.hpp"
 #include "slic3r/GUI/Gizmos/GLGizmoSimplify.hpp"
 #include "slic3r/GUI/Gizmos/GLGizmoText.hpp"
 #include "slic3r/GUI/Gizmos/GLGizmoSVG.hpp"
@@ -117,6 +118,7 @@ bool GLGizmosManager::init()
     m_gizmos.emplace_back(new GLGizmoSeam(m_parent, EType::Seam));
     m_gizmos.emplace_back(new GLGizmoBrimEars(m_parent, EType::BrimEars));
     m_gizmos.emplace_back(new GLGizmoFuzzySkin(m_parent, EType::FuzzySkin));
+    m_gizmos.emplace_back(new GLGizmoIroning(m_parent, EType::Ironing));
     m_gizmos.emplace_back(new GLGizmoMeasure(m_parent, EType::Measure));
     m_gizmos.emplace_back(new GLGizmoSimplify(m_parent, EType::Simplify));
 
@@ -701,6 +703,7 @@ bool GLGizmosManager::gizmo_event(SLAGizmoEventType action, const Vec2d& mouse_p
 bool GLGizmosManager::is_paint_gizmo() const
 {
     return m_current == EType::FdmSupports ||
+           m_current == EType::Ironing ||
            m_current == EType::FuzzySkin ||
            m_current == EType::MmuSegmentation ||
            m_current == EType::Seam;
@@ -1355,6 +1358,13 @@ bool GLGizmosManager::on_key(wxKeyEvent& evt)
                     }
                 }
             }
+        } else if (m_current == Ironing) {
+            GLGizmoIroning *ironing = dynamic_cast<GLGizmoIroning *>(get_current());
+            if (ironing != nullptr && (keyCode == 'F' || keyCode == 'S' || keyCode == 'C' || keyCode == 'T'))
+                processed = ironing->on_key_down_select_tool_type(keyCode);
+            if (processed)
+                // force extra frame to automatically update window size
+                wxGetApp().imgui()->set_requires_extra_frame();
         } else if (m_current == FuzzySkin) {
             GLGizmoFuzzySkin *fuzzy_skin = dynamic_cast<GLGizmoFuzzySkin *>(get_current());
             if (fuzzy_skin != nullptr && (keyCode == 'F' || keyCode == 'S' || keyCode == 'C' || keyCode == 'T')) {
@@ -1525,6 +1535,8 @@ std::string GLGizmosManager::convert_gizmo_type_to_string(Slic3r::GUI::GLGizmosM
         return "Svg";
     case Slic3r::GUI::GLGizmosManager::EType::MmuSegmentation:
         return "Color Painting";
+    case Slic3r::GUI::GLGizmosManager::EType::Ironing:
+        return "Ironing";
     case Slic3r::GUI::GLGizmosManager::EType::FuzzySkin:
         return "FuzzySkin";
     case Slic3r::GUI::GLGizmosManager::EType::Measure:

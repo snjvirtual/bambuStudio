@@ -771,6 +771,7 @@ bool apply_painted_mesh_to_volume(
     volume.supported_facets.reset();
     volume.fuzzy_skin_facets.reset();
     volume.seam_facets.reset();
+    volume.ironing_facets.reset();
 
     if (ModelObject* obj = volume.get_object())
         obj->invalidate_bounding_box();
