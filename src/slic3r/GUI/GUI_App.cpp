@@ -13,6 +13,7 @@
 #include "libslic3r/PerfTrace.hpp"
 #include "libslic3r/BuildInfo.hpp"
 #include "format.hpp"
+#include <atomic>
 #include <wx/language.h>
 #include <wx/string.h>
 #include <wx/weakref.h>
@@ -2570,8 +2571,16 @@ void GUI_App::init_networking_callbacks()
     BOOST_LOG_TRIVIAL(info) << boost::format("exit, m_agent=%1%")%m_agent;
 }
 
+std::atomic<bool> GUI_App::s_alive{true};
+std::atomic<int>  GUI_App::s_update_callbacks{0};
+
 GUI_App::~GUI_App()
 {
+    s_alive.store(false);
+    // Bounded wait: the callbacks only parse a reply and queue an event.
+    for (int i = 0; i < 2000 && s_update_callbacks.load() > 0; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+
     BOOST_LOG_TRIVIAL(info) << boost::format("enter");
     if (app_config != nullptr) {
         BOOST_LOG_TRIVIAL(info) << boost::format("destroy app_config");
@@ -6485,6 +6494,9 @@ void GUI_App::check_new_version(bool show_tips, int by_user)
         .timeout_connect(TIMEOUT_CONNECT)
         .timeout_max(TIMEOUT_RESPONSE)
         .on_complete([this, show_tips, by_user](std::string body, unsigned) {
+            UpdateCallbackScope callback_scope;
+            if (!s_alive.load())
+                return;
         try {
             json j = json::parse(body);
             if (j.contains("message")) {
@@ -6527,6 +6539,9 @@ void GUI_App::check_new_version(bool show_tips, int by_user)
         }
             })
         .on_error([this](std::string body, std::string error, unsigned int status) {
+            UpdateCallbackScope callback_scope;
+            if (!s_alive.load())
+                return;
             handle_http_error(status, body);
             BOOST_LOG_TRIVIAL(error) << "check new version error" << body;
     }).perform();
@@ -6563,6 +6578,9 @@ void GUI_App::check_beta_version(bool show_tips_when_no_beta)
         .timeout_connect(TIMEOUT_CONNECT)
         .timeout_max(TIMEOUT_RESPONSE)
         .on_complete([this, platform, show_tips_when_no_beta](std::string body, unsigned) {
+            UpdateCallbackScope callback_scope;
+            if (!s_alive.load())
+                return;
         try {
             json versions = json::parse(body, nullptr, false);
             for (auto version : versions){
@@ -6661,6 +6679,9 @@ void GUI_App::check_beta_version(bool show_tips_when_no_beta)
         }
             })
         .on_error([this](std::string body, std::string error, unsigned int status) {
+            UpdateCallbackScope callback_scope;
+            if (!s_alive.load())
+                return;
                 handle_http_error(status, body);
                 BOOST_LOG_TRIVIAL(error) << "check new version error" << body;
             }).perform();

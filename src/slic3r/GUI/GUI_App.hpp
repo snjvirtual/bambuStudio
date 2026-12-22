@@ -371,6 +371,15 @@ private:
 
     //BBS
     std::atomic<bool> m_is_closing {false};
+    // Update check callbacks run on Http threads and may outlive the app. ~GUI_App clears the flag, then
+    // waits for the callbacks which already passed it. Static, so they stay valid after destruction.
+    static std::atomic<bool> s_alive;
+    static std::atomic<int>  s_update_callbacks;
+    struct UpdateCallbackScope
+    {
+        UpdateCallbackScope() { s_update_callbacks.fetch_add(1); }
+        ~UpdateCallbackScope() { s_update_callbacks.fetch_sub(1); }
+    };
     Slic3r::DeviceManager* m_device_manager { nullptr };
     Slic3r::UserManager* m_user_manager { nullptr };
     Slic3r::TaskManager* m_task_manager { nullptr };
