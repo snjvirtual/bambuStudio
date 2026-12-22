@@ -990,6 +990,13 @@ size_t pick_nearest_seam_point_index(const std::vector<SeamCandidate> &perimeter
     return seam_index;
 }
 
+static bool has_enforced_point(const std::vector<SeamCandidate> &perimeter_points, size_t start_index) {
+  for (size_t index = start_index; index < perimeter_points[start_index].perimeter.end_index; ++index)
+    if (perimeter_points[index].type == EnforcedBlockedSeamPoint::Enforced)
+      return true;
+  return false;
+}
+
 // picks random seam point uniformly, respecting enforcers blockers and overhang avoidance.
 void pick_random_seam_point(const std::vector<SeamCandidate> &perimeter_points, size_t start_index)
 {
@@ -1713,27 +1720,31 @@ void SeamPlacer::init(const Print &print, std::function<void(void)> throw_if_can
     for (const PrintObject *po : print.objects()) {
         throw_if_canceled_func();
         SeamPosition   configured_seam_preference = po->config().seam_position.value;
-        SeamComparator comparator{configured_seam_preference};
-        // Painted seam enforcers in Aligned or Rear mode pick a random point on the painted surface.
-        bool painted_random = false;
+        // With painted seam enforcers, loops crossing the paint take a random point on it. Loops which
+        // do not touch the paint are aligned instead, so no seams are scattered outside the painted areas.
+        bool         painted_random      = false;
+        SeamPosition unpainted_preference = configured_seam_preference;
 
         {
             GlobalModelInfo global_model_info{};
             gather_enforcers_blockers(global_model_info, po);
-            painted_random = (configured_seam_preference == spAligned || configured_seam_preference == spRear) && !global_model_info.enforcers.empty();
+            painted_random = configured_seam_preference != spNearest && !global_model_info.enforcers.empty();
+            if (painted_random && configured_seam_preference == spRandom)
+                unpainted_preference = spAligned;
             throw_if_canceled_func();
-            if (configured_seam_preference == spAligned || configured_seam_preference == spNearest) { compute_global_occlusion(global_model_info, po, throw_if_canceled_func); }
+            if (unpainted_preference == spAligned || unpainted_preference == spNearest) { compute_global_occlusion(global_model_info, po, throw_if_canceled_func); }
             throw_if_canceled_func();
             BOOST_LOG_TRIVIAL(debug) << "SeamPlacer: gather_seam_candidates: start";
             gather_seam_candidates(po, global_model_info, configured_seam_preference);
             BOOST_LOG_TRIVIAL(debug) << "SeamPlacer: gather_seam_candidates: end";
             throw_if_canceled_func();
-            if (configured_seam_preference == spAligned || configured_seam_preference == spNearest) {
+            if (unpainted_preference == spAligned || unpainted_preference == spNearest) {
                 BOOST_LOG_TRIVIAL(debug) << "SeamPlacer: calculate_candidates_visibility : start";
                 calculate_candidates_visibility(po, global_model_info);
                 BOOST_LOG_TRIVIAL(debug) << "SeamPlacer: calculate_candidates_visibility : end";
             }
         } // destruction of global_model_info (large structure, no longer needed)
+        SeamComparator comparator { unpainted_preference };
         throw_if_canceled_func();
         BOOST_LOG_TRIVIAL(debug) << "SeamPlacer: calculate_overhangs and layer embdedding : start";
         calculate_overhangs_and_layer_embedding(po);
@@ -1747,7 +1758,7 @@ void SeamPlacer::init(const Print &print, std::function<void(void)> throw_if_can
                 for (size_t layer_idx = r.begin(); layer_idx < r.end(); ++layer_idx) {
                     std::vector<SeamCandidate> &layer_perimeter_points = layers[layer_idx].points;
                     for (size_t current = 0; current < layer_perimeter_points.size(); current = layer_perimeter_points[current].perimeter.end_index)
-                        if (configured_seam_preference == spRandom || painted_random)
+                        if (painted_random ? has_enforced_point(layer_perimeter_points, current) : configured_seam_preference == spRandom)
                             pick_random_seam_point(layer_perimeter_points, current);
                         else
                             pick_seam_point(layer_perimeter_points, current, comparator);
@@ -1756,7 +1767,7 @@ void SeamPlacer::init(const Print &print, std::function<void(void)> throw_if_can
             BOOST_LOG_TRIVIAL(debug) << "SeamPlacer: pick_seam_point : end";
         }
         throw_if_canceled_func();
-        if ((configured_seam_preference == spAligned || configured_seam_preference == spRear) && !painted_random) {
+        if (unpainted_preference == spAligned || unpainted_preference == spRear) {
             BOOST_LOG_TRIVIAL(debug) << "SeamPlacer: align_seam_points : start";
             align_seam_points(po, comparator);
             BOOST_LOG_TRIVIAL(debug) << "SeamPlacer: align_seam_points : end";
