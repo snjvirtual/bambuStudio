@@ -79,8 +79,8 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           brew install automake texinfo
-          brew unlink cmake || true
-          brew install cmake
+          true
+          brew install cmake && brew link --overwrite cmake
           ./BuildMac.sh -s -x -a x86_64 -t 10.15 -1
 
       - name: Build slicer mac
@@ -88,8 +88,8 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           brew install automake texinfo
-          brew unlink cmake || true
-          brew install cmake
+          true
+          brew install cmake && brew link --overwrite cmake
           ./BuildMac.sh -s -x -a universal -t 10.15 -1
 
       - name: pack mac app
