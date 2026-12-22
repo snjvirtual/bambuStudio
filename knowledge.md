@@ -28,3 +28,9 @@ Also: point update checks at this repo's releases, and make installs coexist wit
 - DECIDED (reuse): painted seam enforcer areas use random seam points in Aligned and Rear modes. Change is in SeamPlacer.cpp init (painted_random). No config option, no 3MF change. Nearest mode is not changed.
 - Earlier plan (not used): add a third paint state (random-seam region) stored alongside enforcers and blockers. Serialize it in the 3MF (bbs_3mf.cpp). In SeamPlacer.cpp, for candidate points on those triangles, pick a random position per layer, seeded by layer index so slicing is repeatable.
 - Risks: 3MF format change needs backward-compatible reading. Undo and rendering need the same state.
+
+## Ironing paint design (feature 2)
+- DECIDED: a new ironing paint tool, separate from seam paint.
+- Today: Layer::make_ironing (Fill/Fill.cpp) ironing top solid surfaces per ironing_type (no ironing, topmost only, all). It cannot be limited to painted surfaces.
+- Plan: new paint gizmo modeled on GLGizmoSeam.cpp, stored as a new facets annotation on ModelVolume (like seam_facets), serialized in 3MF with a backward-compatible default. In make_ironing, keep only surfaces whose top faces are inside painted triangles.
+- Each step is verified by CI before the next.
