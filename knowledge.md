@@ -15,22 +15,14 @@ Add extra functionality to this slicer (see the list in the project thread):
 Also: point update checks at this repo's releases, and make installs coexist with the official app on Windows, macOS and Linux.
 
 ## Build
-- See the upstream CLAUDE.md / build scripts in this repo.
-- Every commit must produce compiled builds for macOS, Windows and Linux.
+- For now Sanji compiles macOS only, on their own Mac, with BuildMac.sh. Threads do not need to compile. Windows and Linux come with the final version.
+- App identity: "Bambu Studio Mod", bundle file BambuStudioMod.app, so it installs beside the official app on macOS. Windows and Linux side-by-side naming is not checked yet.
 
-## Status
-- Baseline imported. Update check now points at snjvirtual/bambuStudio (GUI_App.cpp check_new_version and check_beta_version). Not compile-tested yet. Our repo has no releases yet, so the check finds nothing until one is published.
-- No features implemented yet.
+## Features
+- Update check points at this repo's releases. No releases are published yet.
+- Seam paint: brush and fill tools. A painted (enforced) area gets random seam points in Aligned and Rear modes (SeamPlacer.cpp, painted_random). Nearest mode is unchanged.
+- Fuzzy skin speed: setting fuzzy_skin_speed (0 = off). It applies to the whole wall loop that has fuzzy skin, including an unpainted part of a partly painted loop.
+- Painted ironing: ironing_facets on ModelVolume, gizmo GLGizmoIroning, 3MF attribute paint_ironing, slicing in PrintObject::ironing() and Layer::make_ironing(). Painted areas use the ironing settings even when ironing type is none, and need at least one top shell layer. Paint is dropped by mesh repair and similar operations.
 
-## Seam painting design (feature 1)
-- Existing: GLGizmoSeam.cpp paints enforcer and blocker triangles with brush, smart fill and bucket fill (GLGizmoPainterBase.hpp). SeamPlacer.cpp already supports a global seam mode "random" (spRandom).
-- Gap: no per-region "random" seam. A painted region always uses the aligned/nearest rule.
-- DECIDED (reuse): painted seam enforcer areas use random seam points in Aligned and Rear modes. Change is in SeamPlacer.cpp init (painted_random). No config option, no 3MF change. Nearest mode is not changed.
-- Earlier plan (not used): add a third paint state (random-seam region) stored alongside enforcers and blockers. Serialize it in the 3MF (bbs_3mf.cpp). In SeamPlacer.cpp, for candidate points on those triangles, pick a random position per layer, seeded by layer index so slicing is repeatable.
-- Risks: 3MF format change needs backward-compatible reading. Undo and rendering need the same state.
-
-## Ironing paint design (feature 2)
-- DECIDED: a new ironing paint tool, separate from seam paint.
-- Today: Layer::make_ironing (Fill/Fill.cpp) ironing top solid surfaces per ironing_type (no ironing, topmost only, all). It cannot be limited to painted surfaces.
-- Plan: new paint gizmo modeled on GLGizmoSeam.cpp, stored as a new facets annotation on ModelVolume (like seam_facets), serialized in 3MF with a backward-compatible default. In make_ironing, keep only surfaces whose top faces are inside painted triangles.
-- Each step is verified by CI before the next.
+## Verification
+- Fuzzy skin speed and painted ironing have not been compiled or tested yet.
