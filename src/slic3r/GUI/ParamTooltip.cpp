@@ -352,6 +352,7 @@ ParamTipStore::ParamTipStore()
         {"aligned", _L("Stacks each layer's seam into one vertical line, keeping the marks concentrated and easy to hide.")},
         {"back", _L("Puts the seam on the model's back, suited to display models with a fixed orientation.")},
         {"random", _L("Scatters the seam across layers to avoid a vertical line, though small stray bumps may appear on the surface.")},
+        {"smart_random", _L("Random, but with seam painting it keeps seams in the painted area, then on fuzzy skin, then at sharp corners, then nearest the paint.")},
     };
     m_map["top_one_wall_type"].value_tips = {
         {"not apply", _L("All top surfaces print with the normal number of wall loops.")},

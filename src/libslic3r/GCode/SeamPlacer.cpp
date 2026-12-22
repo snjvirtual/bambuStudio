@@ -1904,16 +1904,19 @@ void SeamPlacer::init(const Print &print, std::function<void(void)> throw_if_can
 
     for (const PrintObject *po : print.objects()) {
         throw_if_canceled_func();
-        SeamPosition   configured_seam_preference = po->config().seam_position.value;
+        SeamPosition configured_seam_preference = po->config().seam_position.value;
+        // Smart Random is Random, plus its own rules on layers with seam paint. Every other mode treats
+        // seam paint as usual.
+        const bool smart_random = configured_seam_preference == spSmartRandom;
+        if (smart_random)
+            configured_seam_preference = spRandom;
         SeamComparator comparator{configured_seam_preference};
-        // With seam paint, every layer which has painted area keeps its seams on the paint,
-        // or as close to it as a loop can get. Other layers follow the configured mode.
         bool painted_random = false;
 
         {
             GlobalModelInfo global_model_info{};
             gather_enforcers_blockers(global_model_info, po);
-            painted_random = !global_model_info.enforcers.empty();
+            painted_random = smart_random && !global_model_info.enforcers.empty();
             throw_if_canceled_func();
             if (configured_seam_preference == spAligned || configured_seam_preference == spNearest) { compute_global_occlusion(global_model_info, po, throw_if_canceled_func); }
             throw_if_canceled_func();
@@ -1932,7 +1935,7 @@ void SeamPlacer::init(const Print &print, std::function<void(void)> throw_if_can
         calculate_overhangs_and_layer_embedding(po);
         BOOST_LOG_TRIVIAL(debug) << "SeamPlacer: calculate_overhangs and layer embdedding: end";
         throw_if_canceled_func();
-        if (configured_seam_preference != spNearest || painted_random) { // For spNearest, the seam is picked in the place_seam method with actual nozzle position information
+        if (configured_seam_preference != spNearest) { // For spNearest, the seam is picked in the place_seam method with actual nozzle position information
             BOOST_LOG_TRIVIAL(debug) << "SeamPlacer: pick_seam_point : start";
             // pick seam point
             std::vector<PrintObjectSeamData::LayerSeams> &layers = m_seam_per_object[po].layers;
