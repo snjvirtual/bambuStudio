@@ -125,7 +125,10 @@ jobs:
             brew install automake texinfo nasm yasm x264
             brew uninstall --ignore-dependencies zstd
             true
-            brew install cmake && brew link --overwrite cmake
+            python3 -m pip install --user "cmake==3.31.6"
+            export PATH="$(python3 -m site --user-base)/bin:$PATH"
+            echo "$(python3 -m site --user-base)/bin" >> "$GITHUB_PATH"
+            cmake --version
             ./BuildMac.sh -d -x -a x86_64 -t 10.15 -1
             for arch in x86_64; do
                 (cd "${{ github.workspace }}/deps/build/${arch}" && \
@@ -140,7 +143,10 @@ jobs:
             brew install automake texinfo nasm yasm x264
             brew uninstall --ignore-dependencies zstd
             true
-            brew install cmake && brew link --overwrite cmake
+            python3 -m pip install --user "cmake==3.31.6"
+            export PATH="$(python3 -m site --user-base)/bin:$PATH"
+            echo "$(python3 -m site --user-base)/bin" >> "$GITHUB_PATH"
+            cmake --version
             ./BuildMac.sh -d -x -a universal -t 10.15 -1
             for arch in arm64 x86_64; do
                 (cd "${{ github.workspace }}/deps/build/${arch}" && \

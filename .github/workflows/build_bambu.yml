@@ -80,7 +80,10 @@ jobs:
         run: |
           brew install automake texinfo
           true
-          brew install cmake && brew link --overwrite cmake
+          python3 -m pip install --user "cmake==3.31.6"
+          export PATH="$(python3 -m site --user-base)/bin:$PATH"
+          echo "$(python3 -m site --user-base)/bin" >> "$GITHUB_PATH"
+          cmake --version
           ./BuildMac.sh -s -x -a x86_64 -t 10.15 -1
 
       - name: Build slicer mac
@@ -89,7 +92,10 @@ jobs:
         run: |
           brew install automake texinfo
           true
-          brew install cmake && brew link --overwrite cmake
+          python3 -m pip install --user "cmake==3.31.6"
+          export PATH="$(python3 -m site --user-base)/bin:$PATH"
+          echo "$(python3 -m site --user-base)/bin" >> "$GITHUB_PATH"
+          cmake --version
           ./BuildMac.sh -s -x -a universal -t 10.15 -1
 
       - name: pack mac app
