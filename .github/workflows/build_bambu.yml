@@ -80,7 +80,7 @@ jobs:
         run: |
           brew install automake texinfo
           true
-          python3 -m pip install --user "cmake==3.31.6"
+          python3 -m pip install --user --break-system-packages "cmake==3.31.6"
           export PATH="$(python3 -m site --user-base)/bin:$PATH"
           echo "$(python3 -m site --user-base)/bin" >> "$GITHUB_PATH"
           cmake --version
@@ -92,7 +92,7 @@ jobs:
         run: |
           brew install automake texinfo
           true
-          python3 -m pip install --user "cmake==3.31.6"
+          python3 -m pip install --user --break-system-packages "cmake==3.31.6"
           export PATH="$(python3 -m site --user-base)/bin:$PATH"
           echo "$(python3 -m site --user-base)/bin" >> "$GITHUB_PATH"
           cmake --version

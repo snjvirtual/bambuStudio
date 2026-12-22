@@ -64,6 +64,9 @@ jobs:
             choco install strawberryperl
             choco install pkgconfiglite
             pip install "numpy<2"
+            choco install cmake --version=3.31.6 --allow-downgrade -y --installargs 'ADD_CMAKE_TO_PATH=System'
+            $env:PATH = "C:\Program Files\CMake\bin;" + $env:PATH
+            cmake --version
             mkdir ${{ github.workspace }}\deps\build
             mkdir ${{ github.workspace }}\deps\build\BambuStudio_dep
             cd "${{ github.workspace }}\deps\build"
@@ -125,7 +128,7 @@ jobs:
             brew install automake texinfo nasm yasm x264
             brew uninstall --ignore-dependencies zstd
             true
-            python3 -m pip install --user "cmake==3.31.6"
+            python3 -m pip install --user --break-system-packages "cmake==3.31.6"
             export PATH="$(python3 -m site --user-base)/bin:$PATH"
             echo "$(python3 -m site --user-base)/bin" >> "$GITHUB_PATH"
             cmake --version
@@ -143,7 +146,7 @@ jobs:
             brew install automake texinfo nasm yasm x264
             brew uninstall --ignore-dependencies zstd
             true
-            python3 -m pip install --user "cmake==3.31.6"
+            python3 -m pip install --user --break-system-packages "cmake==3.31.6"
             export PATH="$(python3 -m site --user-base)/bin:$PATH"
             echo "$(python3 -m site --user-base)/bin" >> "$GITHUB_PATH"
             cmake --version
