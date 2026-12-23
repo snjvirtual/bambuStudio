@@ -1,5 +1,6 @@
 #include "libslic3r/Technologies.hpp"
 #include "GUI_App.hpp"
+#include "McpConnector.hpp"
 #include "WebViewSecurity.hpp"
 #include "BindDialog.hpp"
 #include "GUI_Init.hpp"
@@ -1624,6 +1625,7 @@ void GUI_App::post_init()
            }
         }
     }
+    McpConnector::start_if_enabled();
     BOOST_LOG_TRIVIAL(info) << "finished post_init";
     perf_mark("startup.post_init done");
 #ifdef _WIN32
@@ -3072,6 +3074,7 @@ bool GUI_App::OnInit()
 
 int GUI_App::OnExit()
 {
+    McpConnector::stop();
 #ifdef __APPLE__
     UnRegisterMacPowerCallBack();
 #endif

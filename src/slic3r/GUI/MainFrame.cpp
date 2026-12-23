@@ -61,6 +61,7 @@
 #include "libslic3r/PerfTrace.hpp"
 #include "UnsavedChangesDialog.hpp"
 #include "MsgDialog.hpp"
+#include "McpConnector.hpp"
 #include "Notebook.hpp"
 #include "GUI_Factories.hpp"
 #include "GUI_ObjectList.hpp"
@@ -655,6 +656,9 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
         // the node it points at is still alive.
         if (ObjectList* obj_list = wxGetApp().obj_list())
             obj_list->cancel_item_editing();
+
+        // Stop AI tool calls before the windows they use go away.
+        McpConnector::stop();
 
         m_plater->reset();
         this->shutdown();
@@ -3055,6 +3059,9 @@ static wxMenu* generate_help_menu()
         std::string url = "https://github.com/bambulab/BambuStudio/issues/new/choose";
         wxLaunchDefaultBrowser(url);
     });
+
+    append_menu_item(helpMenu, wxID_ANY, _L("AI Connector (MCP)"), _L("Let AI assistants use this app and your printer"),
+        [](wxCommandEvent&) { McpConnector::show_dialog(wxGetApp().mainframe); });
 
     // Report a bug
     //append_menu_item(helpMenu, wxID_ANY, _L("Report Bug(TODO)"), _L("Report a bug of BambuStudio"),

@@ -24,5 +24,11 @@ Also: point update checks at this repo's releases, and make installs coexist wit
 - Fuzzy skin speed: setting fuzzy_skin_speed (0 = off). It applies to the whole wall loop that has fuzzy skin, including an unpainted part of a partly painted loop.
 - Painted ironing: ironing_facets on ModelVolume, gizmo GLGizmoIroning, 3MF attribute paint_ironing, slicing in PrintObject::ironing() and Layer::make_ironing(). Painted areas use the ironing settings even when ironing type is none, and need at least one top shell layer. Paint is dropped by mesh repair and similar operations.
 
+## AI connector
+
+The app can serve MCP on 127.0.0.1 (Help > AI Connector), off by default.
+`src/slic3r/Utils/McpServer.*` is the protocol server (same file in both mods),
+`src/slic3r/GUI/McpConnector.*` holds the tools. See docs/ai-connector.md.
+
 ## Verification
 - Fuzzy skin speed and painted ironing have not been compiled or tested yet.

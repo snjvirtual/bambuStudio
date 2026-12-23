@@ -480,6 +480,10 @@ set(SLIC3R_GUI_SOURCES
     GUI/UserManager.cpp
     GUI/HttpServer.hpp
     GUI/HttpServer.cpp
+    GUI/McpConnector.cpp
+    GUI/McpConnector.hpp
+    Utils/McpServer.cpp
+    Utils/McpServer.hpp
     GUI/TicketLoginGuard.hpp
     Config/Snapshot.cpp
     Config/Snapshot.hpp
